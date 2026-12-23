@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IndicVoice — Multilingual & Partial Deepfake Speech Detector</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --surface: #121a2a;
+      --surface-2: #182338;
+      --border: #25344f;
+      --text: #e6edf7;
+      --muted: #93a4bf;
+      --real: #22c55e;
+      --real-bg: rgba(34, 197, 94, 0.14);
+      --partial: #f59e0b;
+      --partial-bg: rgba(245, 158, 11, 0.16);
+      --fake: #ef4444;
+      --fake-bg: rgba(239, 68, 68, 0.16);
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 18px 48px;
+      background: radial-gradient(circle at top right, #17233b 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .status-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 185px 165px auto;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 860px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .source-row {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+    }
+    input[type="file"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    button {
+      padding: 11px 20px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .mic-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 14px;
+      min-width: 126px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #e0f2fe;
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+    .mic-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .mic-btn.recording {
+      background: rgba(153, 27, 27, 0.9);
+      border-color: #f87171;
+      color: #fee2e2;
+      animation: micPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+    .mic-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: #0d1422;
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      color: #cbd5e1;
+    }
+    .vu-track {
+      flex: 1;
+      max-width: 220px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+    .vu-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #38bdf8, #f59e0b, #ef4444);
+      transition: width 0.05s linear;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); }
+    .hidden { display: none !important; }
+    .error-msg {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--fake-bg);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 0.9rem;
+    }
+    .verdict-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      letter-spacing: 0.01em;
+    }
+    .badge-genuine { background: var(--real-bg); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge-partial { background: var(--partial-bg); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.55); }
+    .badge-fake { background: var(--fake-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-val { font-size: 1.08rem; font-weight: 700; margin-top: 2px; }
+    audio {
+      width: 100%;
+      margin: 8px 0 4px;
+      border-radius: 8px;
+    }
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 10px;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+    .hint { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+    .canvas-wrap {
+      position: relative;
+      background: #0d1422;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      cursor: pointer;
+    }
+    #waveform-canvas { height: 150px; }
+    #timeline-canvas { height: 165px; }
+    .tooltip-bar {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+    .segment-box {
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: rgba(239, 68, 68, 0.09);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .segment-box.partial {
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .transcript-block {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 1.04rem;
+      line-height: 1.7;
+    }
+    .tok-flagged {
+      background: rgba(239, 68, 68, 0.25);
+      border-bottom: 2px solid var(--fake);
+      color: #fecaca;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .word-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .word-chip {
+      font-size: 0.82rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #101829;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .word-chip.flagged {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: rgba(239, 68, 68, 0.16);
+      color: #fecaca;
+    }
+    .word-chip span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      margin-left: 4px;
+    }
+    ul.explain-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+    }
+    ul.explain-list li { margin-bottom: 6px; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand-row">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+        </div>
+        <div>
+          <h1>IndicVoice</h1>
+          <p class="subtitle">Partial & Full Deepfake Speech Detection • Segment Localization & Multilingual Whisper Transcription</p>
+        </div>
+      </div>
+      <div id="health-pill" class="status-pill">Connecting to backend...</div>
+    </header>
+
+    <div class="card">
+      <form id="predict-form" class="form-grid" novalidate>
+        <div>
+          <label for="audio-file">Speech Audio File or Live Microphone (.wav, .mp3, .flac, .ogg)</label>
+          <div class="source-row">
+            <input id="audio-file" type="file" accept="audio/*" />
+            <button id="mic-btn" type="button" class="mic-btn" title="Record live audio from your microphone">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+              <span id="mic-btn-label">Record Mic</span>
+            </button>
+          </div>
+          <div id="mic-status-bar" class="mic-status-bar hidden">
+            <span id="mic-status-text">Listening...</span>
+            <div class="vu-track"><div id="vu-fill" class="vu-fill"></div></div>
+          </div>
+        </div>
+        <div>
+          <label for="language-select">Transcript Language</label>
+          <select id="language-select">
+            <option value="auto" selected>Auto-detect (Any)</option>
+            <option value="en">English (en)</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="ta">Tamil (ta)</option>
+            <option value="zh">Chinese (zh)</option>
+            <option value="fr">French (fr)</option>
+            <option value="de">German (de)</option>
+            <option value="es">Spanish (es)</option>
+            <option value="nl">Dutch (nl)</option>
+            <option value="it">Italian (it)</option>
+            <option value="pl">Polish (pl)</option>
+            <option value="pt">Portuguese (pt)</option>
+            <option value="ru">Russian (ru)</option>
+            <option value="ar">Arabic (ar)</option>
+            <option value="ja">Japanese (ja)</option>
+            <option value="ko">Korean (ko)</option>
+          </select>
+        </div>
+        <div>
+          <label for="threshold">Threshold Override (optional)</label>
+          <input id="threshold" type="number" step="0.0001" placeholder="Checkpoint default" />
+        </div>
+        <div>
+          <button id="submit-btn" type="submit">Analyze Audio</button>
+        </div>
+      </form>
+      <div id="error-box" class="error-msg hidden"></div>
+    </div>
+
+    <div id="result-box" class="hidden">
+      <div class="card">
+        <div class="verdict-row">
+          <div>
+            <span id="verdict-badge" class="verdict-badge">-</span>
+            <div id="result-meta" class="subtitle" style="margin-top:6px;"></div>
+          </div>
+          <div id="segment-actions"></div>
+        </div>
+
+        <div id="metrics-grid" class="metrics-grid"></div>
+
+        <audio id="audio-preview" controls></audio>
+        <div id="segments-container" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Interactive Waveform & Flagged Region</span>
+          <span class="hint">Click waveform to seek audio</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="waveform-canvas" width="900" height="150"></canvas>
+        </div>
+        <div id="waveform-hover" class="tooltip-bar">Upload or record audio and run analysis to inspect the waveform.</div>
+        <div class="legend">
+          <span><i class="dot" style="background:#38bdf8;"></i>Audio Amplitude</span>
+          <span><i class="dot" style="background:#ef4444;"></i>Suspected Manipulated Region</span>
+          <span><i class="dot" style="background:#f8fafc;"></i>Playback Cursor</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Sliding-Window Detection Timeline</span>
+          <span class="hint">Model score per window vs threshold</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="timeline-canvas" width="900" height="165"></canvas>
+        </div>
+        <div id="timeline-hover" class="tooltip-bar">Hover or click any point on the timeline to inspect window timestamps and seek.</div>
+        <div class="legend">
+          <span><i class="dot" style="background:#22c55e;"></i>Genuine Speech Window (&gt;= threshold)</span>
+          <span><i class="dot" style="background:#ef4444;"></i>Flagged Speech Window (&lt; threshold)</span>
+          <span><i class="dot" style="background:#64748b;"></i>Low-Energy / Silence Window</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Detected Speech Segment & Surrounding Transcript</span>
+          <span id="asr-status" class="hint"></span>
+        </div>
+        <div id="transcript-box" class="transcript-block">No transcript available.</div>
+        <div id="word-chips" class="word-chips"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Detailed Model Analysis & Flagging Rationale</span>
+        </div>
+        <p id="explain-summary" style="margin:0 0 8px;font-weight:500;"></p>
+        <ul id="explain-list" class="explain-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("predict-form");
+    const fileInput = document.getElementById("audio-file");
+    const micBtn = document.getElementById("mic-btn");
+    const micBtnLabel = document.getElementById("mic-btn-label");
+    const micStatusBar = document.getElementById("mic-status-bar");
+    const micStatusText = document.getElementById("mic-status-text");
+    const vuFill = document.getElementById("vu-fill");
+    const threshInput = document.getElementById("threshold");
+    const langSelect = document.getElementById("language-select");
+    const submitBtn = document.getElementById("submit-btn");
+    const errorBox = document.getElementById("error-box");
+    const resultBox = document.getElementById("result-box");
+    const verdictBadge = document.getElementById("verdict-badge");
+    const resultMeta = document.getElementById("result-meta");
+    const metricsGrid = document.getElementById("metrics-grid");
+    const audioEl = document.getElementById("audio-preview");
+    const segmentsContainer = document.getElementById("segments-container");
+    const segmentActions = document.getElementById("segment-actions");
+    const wfCanvas = document.getElementById("waveform-canvas");
+    const tlCanvas = document.getElementById("timeline-canvas");
+    const wfHover = document.getElementById("waveform-hover");
+    const tlHover = document.getElementById("timeline-hover");
+    const transcriptBox = document.getElementById("transcript-box");
+    const wordChips = document.getElementById("word-chips");
+    const asrStatus = document.getElementById("asr-status");
+    const explainSummary = document.getElementById("explain-summary");
+    const explainList = document.getElementById("explain-list");
+    const healthPill = document.getElementById("health-pill");
+
+    let currentData = null;
+    let currentObjectUrl = null;
+    let recordedFile = null;
+    let stopAtSec = null;
+    let animId = null;
+
+    fetch("/health")
+      .then((r) => r.json())
+      .then((h) => {
+        const thrTxt = typeof h.threshold === "number" ? h.threshold.toFixed(4) : "?";
+        const asrTxt = h.asr_available
+          ? `ASR: ${h.asr_engine || "ready"}${h.asr_multilingual ? " (auto-lang)" : ""}`
+          : "ASR: unavailable";
+        healthPill.textContent = `Stage: ${h.checkpoint_stage || "base"} | Thr: ${thrTxt} | ${asrTxt}`;
+      })
+      .catch(() => {
+        healthPill.textContent = "IndicVoice Backend Ready";
+      });
+
+    // Live Microphone Capture -> 16 kHz Mono PCM WAV (compatible with soundfile on Windows)
+    let isRecording = false;
+    let micStream = null;
+    let audioCtx = null;
+    let scriptNode = null;
+    let sourceNode = null;
+    let pcmChunks = [];
+    let recStartMs = 0;
+    let recTimerId = null;
+
+    function downsampleTo16k(float32Buf, inputSr) {
+      const targetSr = 16000;
+      if (inputSr === targetSr) return float32Buf;
+      const ratio = inputSr / targetSr;
+      const outLen = Math.max(1, Math.round(float32Buf.length / ratio));
+      const out = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(float32Buf.length, Math.floor((i + 1) * ratio));
+        let sum = 0;
+        let count = 0;
+        for (let j = start; j < end; j++) {
+          sum += float32Buf[j];
+          count++;
+        }
+        out[i] = count > 0 ? sum / count : float32Buf[Math.min(float32Buf.length - 1, start)];
+      }
+      return out;
+    }
+
+    function encodeWav16kMono(samples) {
+      const numSamples = samples.length;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => {
+        for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 16000 * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+      let offset = 44;
+      for (let i = 0; i < numSamples; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function startRecording() {
+      errorBox.classList.add("hidden");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errorBox.textContent = "Microphone API unavailable (requires localhost or HTTPS browser context).";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sourceNode = audioCtx.createMediaStreamSource(micStream);
+        scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+        pcmChunks = [];
+
+        scriptNode.onaudioprocess = (ev) => {
+          if (!isRecording) return;
+          const ch = ev.inputBuffer.getChannelData(0);
+          pcmChunks.push(new Float32Array(ch));
+          let sumSq = 0;
+          for (let i = 0; i < ch.length; i++) sumSq += ch[i] * ch[i];
+          const rms = Math.sqrt(sumSq / ch.length);
+          vuFill.style.width = `${Math.min(100, Math.round(rms * 420))}%`;
+        };
+
+        sourceNode.connect(scriptNode);
+        scriptNode.connect(audioCtx.destination);
+        isRecording = true;
+        recStartMs = performance.now();
+        micBtn.classList.add("recording");
+        micBtnLabel.textContent = "Stop Mic";
+        micStatusBar.classList.remove("hidden");
+        micStatusText.textContent = "Recording live... 0.0s (click Stop Mic when done)";
+
+        recTimerId = setInterval(() => {
+          const secs = ((performance.now() - recStartMs) / 1000).toFixed(1);
+          micStatusText.textContent = `Recording live... ${secs}s (click Stop Mic when done)`;
+        }, 100);
+      } catch (err) {
+        errorBox.textContent = "Microphone access denied or unavailable: " + (err.message || err);
+        errorBox.classList.remove("hidden");
+      }
+    }
+
+    function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      clearInterval(recTimerId);
+      micBtn.classList.remove("recording");
+      micBtnLabel.textContent = "Record Mic";
+      vuFill.style.width = "0%";
+
+      const sampleRate = audioCtx ? audioCtx.sampleRate : 48000;
+      if (scriptNode) scriptNode.disconnect();
+      if (sourceNode) sourceNode.disconnect();
+      if (micStream) micStream.getTracks().forEach((tr) => tr.stop());
+      if (audioCtx) audioCtx.close().catch(() => {});
+
+      let totalLen = 0;
+      for (const c of pcmChunks) totalLen += c.length;
+      if (totalLen < sampleRate * 0.25) {
+        micStatusText.textContent = "Recording too short (<0.25s). Please record again.";
+        return;
+      }
+
+      const merged = new Float32Array(totalLen);
+      let off = 0;
+      for (const c of pcmChunks) {
+        merged.set(c, off);
+        off += c.length;
+      }
+      const mono16k = downsampleTo16k(merged, sampleRate);
+      const wavBlob = encodeWav16kMono(mono16k);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      recordedFile = new File([wavBlob], `indicvoice_mic_${stamp}.wav`, { type: "audio/wav" });
+      fileInput.value = "";
+
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(recordedFile);
+      audioEl.src = currentObjectUrl;
+
+      const durSec = (mono16k.length / 16000).toFixed(2);
+      micStatusText.textContent = `Ready: ${recordedFile.name} (${durSec}s WAV) — click Analyze Audio`;
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (isRecording) stopRecording();
+      else startRecording();
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length > 0) {
+        recordedFile = null;
+        micStatusBar.classList.add("hidden");
+      }
+    });
+
+    function seekAndPlaySegment(startSec, endSec) {
+      if (!audioEl.src) return;
+      audioEl.currentTime = Math.max(0, startSec);
+      stopAtSec = endSec;
+      audioEl.play().catch(() => {});
+    }
+
+    audioEl.addEventListener("timeupdate", () => {
+      if (stopAtSec !== null && audioEl.currentTime >= stopAtSec) {
+        audioEl.pause();
+        stopAtSec = null;
+      }
+      if (currentData) {
+        drawWaveform(currentData);
+        drawTimeline(currentData);
+      }
+    });
+
+    function animLoop() {
+      if (currentData && !audioEl.paused) {
+        drawWaveform(currentData);
+        drawTimeline(currentData);
+      }
+      animId = requestAnimationFrame(animLoop);
+    }
+    audioEl.addEventListener("play", () => {
+      if (!animId) animId = requestAnimationFrame(animLoop);
+    });
+    audioEl.addEventListener("pause", () => {
+      stopAtSec = null;
+      if (currentData) {
+        drawWaveform(currentData);
+        drawTimeline(currentData);
+      }
+    });
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function drawWaveform(data) {
+      const ctx = wfCanvas.getContext("2d");
+      const W = wfCanvas.width;
+      const H = wfCanvas.height;
+      const dur = Math.max(data.duration_sec || 1, 0.01);
+      const peaks = data.waveform_peaks || [];
+      const segs = data.suspected_segments || [];
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#0b111d";
+      ctx.fillRect(0, 0, W, H);
+
+      for (const seg of segs) {
+        const x1 = (seg.start_sec / dur) * W;
+        const x2 = (seg.end_sec / dur) * W;
+        ctx.fillStyle = data.classification_type === "partially_fake"
+          ? "rgba(245, 158, 11, 0.22)"
+          : "rgba(239, 68, 68, 0.20)";
+        ctx.fillRect(x1, 0, Math.max(3, x2 - x1), H);
+
+        ctx.strokeStyle = data.classification_type === "partially_fake" ? "#f59e0b" : "#ef4444";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, 0);
+        ctx.lineTo(x1, H);
+        ctx.moveTo(x2, 0);
+        ctx.lineTo(x2, H);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.fillText(`${seg.start_sec.toFixed(2)}s - ${seg.end_sec.toFixed(2)}s`, Math.min(W - 95, x1 + 5), 14);
+      }
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, H / 2);
+      ctx.lineTo(W, H / 2);
+      ctx.stroke();
+
+      const maxAmp = Math.max(0.05, ...peaks.map((p) => Math.max(Math.abs(p.min), Math.abs(p.max))));
+      const barW = Math.max(1.5, W / Math.max(1, peaks.length));
+      for (let i = 0; i < peaks.length; i++) {
+        const p = peaks[i];
+        const x = (p.t / dur) * W;
+        const yTop = H / 2 - (p.max / maxAmp) * (H * 0.42);
+        const yBot = H / 2 - (p.min / maxAmp) * (H * 0.42);
+        const inSeg = segs.some((s) => p.t >= s.start_sec && p.t <= s.end_sec);
+        ctx.fillStyle = inSeg ? "#f87171" : "#38bdf8";
+        ctx.fillRect(x - barW * 0.4, yTop, Math.max(1.5, barW * 0.78), Math.max(2, yBot - yTop));
+      }
+
+      if (audioEl.duration > 0) {
+        const px = (audioEl.currentTime / dur) * W;
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, H);
+        ctx.stroke();
+      }
+    }
+
+    function drawTimeline(data) {
+      const ctx = tlCanvas.getContext("2d");
+      const W = tlCanvas.width;
+      const H = tlCanvas.height;
+      const padL = 42, padR = 16, padT = 16, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const dur = Math.max(data.duration_sec || 1, 0.01);
+      const wins = data.timeline || [];
+      const thr = data.threshold;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#0b111d";
+      ctx.fillRect(0, 0, W, H);
+
+      const yMap = (v) => {
+        const clamped = Math.max(-1.0, Math.min(1.0, v));
+        return padT + ((1.0 - clamped) / 2.0) * plotH;
+      };
+
+      for (const seg of (data.suspected_segments || [])) {
+        const x1 = padL + (seg.start_sec / dur) * plotW;
+        const x2 = padL + (seg.end_sec / dur) * plotW;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+        ctx.fillRect(x1, padT, Math.max(3, x2 - x1), plotH);
+      }
+
+      ctx.font = "11px system-ui, sans-serif";
+      for (const val of [1.0, 0.0, -1.0]) {
+        const y = yMap(val);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(val.toFixed(1), 6, y + 4);
+      }
+
+      const yThr = yMap(thr);
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padL, yThr);
+      ctx.lineTo(W - padR, yThr);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(`thr ${thr.toFixed(2)}`, W - padR - 54, Math.max(12, yThr - 5));
+
+      if (wins.length > 0) {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        wins.forEach((w, idx) => {
+          const x = padL + (w.mid_sec / dur) * plotW;
+          const y = yMap(w.score);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        for (const w of wins) {
+          const x = padL + (w.mid_sec / dur) * plotW;
+          const y = yMap(w.score);
+          ctx.fillStyle = !w.is_speech ? "#64748b" : (w.score < thr ? "#ef4444" : "#22c55e");
+          ctx.beginPath();
+          ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = "#64748b";
+      const ticks = 5;
+      for (let i = 0; i <= ticks; i++) {
+        const t = (dur * i) / ticks;
+        const x = padL + (i / ticks) * plotW;
+        ctx.fillText(`${t.toFixed(1)}s`, Math.min(W - 32, Math.max(padL, x - 10)), H - 6);
+      }
+
+      if (audioEl.duration > 0) {
+        const px = padL + (audioEl.currentTime / dur) * plotW;
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(px, padT);
+        ctx.lineTo(px, padT + plotH);
+        ctx.stroke();
+      }
+    }
+
+    wfCanvas.addEventListener("click", (e) => {
+      if (!currentData) return;
+      const rect = wfCanvas.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const t = frac * (currentData.duration_sec || 1);
+      stopAtSec = null;
+      audioEl.currentTime = t;
+      audioEl.play().catch(() => {});
+    });
+
+    wfCanvas.addEventListener("mousemove", (e) => {
+      if (!currentData) return;
+      const rect = wfCanvas.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const t = frac * (currentData.duration_sec || 1);
+      const near = (currentData.timeline || []).find((w) => t >= w.start_sec && t <= w.end_sec);
+      wfHover.textContent = near
+        ? `Time: ${t.toFixed(2)}s | Window [${near.start_sec.toFixed(2)}s-${near.end_sec.toFixed(2)}s] Score: ${near.score.toFixed(4)} (${near.is_speech ? "speech" : "silence"})`
+        : `Time: ${t.toFixed(2)}s`;
+    });
+
+    tlCanvas.addEventListener("click", (e) => {
+      if (!currentData) return;
+      const rect = tlCanvas.getBoundingClientRect();
+      const scaleX = tlCanvas.width / rect.width;
+      const cx = (e.clientX - rect.left) * scaleX;
+      const padL = 42, padR = 16;
+      const frac = Math.max(0, Math.min(1, (cx - padL) / (tlCanvas.width - padL - padR)));
+      const t = frac * (currentData.duration_sec || 1);
+      stopAtSec = null;
+      audioEl.currentTime = t;
+      audioEl.play().catch(() => {});
+    });
+
+    tlCanvas.addEventListener("mousemove", (e) => {
+      if (!currentData) return;
+      const rect = tlCanvas.getBoundingClientRect();
+      const scaleX = tlCanvas.width / rect.width;
+      const cx = (e.clientX - rect.left) * scaleX;
+      const padL = 42, padR = 16;
+      const frac = Math.max(0, Math.min(1, (cx - padL) / (tlCanvas.width - padL - padR)));
+      const t = frac * (currentData.duration_sec || 1);
+      const wins = currentData.timeline || [];
+      let best = null, bestDist = 1e9;
+      for (const w of wins) {
+        const d = Math.abs(w.mid_sec - t);
+        if (d < bestDist) { bestDist = d; best = w; }
+      }
+      if (best) {
+        tlHover.textContent = `Window ${best.start_sec.toFixed(2)}s - ${best.end_sec.toFixed(2)}s | Score: ${best.score.toFixed(4)} (margin ${best.margin >= 0 ? "+" : ""}${best.margin.toFixed(4)}) | RMS: ${best.rms.toFixed(4)}`;
+      }
+    });
+
+    function renderResult(data) {
+      currentData = data;
+      resultBox.classList.remove("hidden");
+
+      const clsType = data.classification_type || (data.is_real ? "genuine" : "fully_fake");
+      verdictBadge.className = "verdict-badge " + (
+        clsType === "genuine" ? "badge-genuine" : clsType === "partially_fake" ? "badge-partial" : "badge-fake"
+      );
+      verdictBadge.textContent =
+        clsType === "genuine"
+          ? "GENUINE SPEECH"
+          : clsType === "partially_fake"
+          ? "PARTIALLY FAKE (LOCALIZED MANIPULATION)"
+          : "FULLY FAKE / SPOOF";
+
+      const hs = data.head_scores;
+      const hsTxt = hs && typeof hs.base === "number"
+        ? ` • Base: ${hs.base.toFixed(3)} / Stage1: ${hs.stage1.toFixed(3)}`
+        : "";
+      resultMeta.textContent = `${data.filename || "audio"} • ${data.verdict} • Mode: ${data.checkpoint_stage || "base"}${hsTxt}`;
+
+      const primary = data.suspected_segment;
+      metricsGrid.innerHTML = [
+        { label: "Utterance Score", val: (data.score >= 0 ? "+" : "") + data.score.toFixed(4) },
+        { label: "Threshold", val: data.threshold.toFixed(4) },
+        { label: "Confidence", val: ((data.confidence || 0) * 100).toFixed(1) + "%" },
+        { label: "Duration", val: (data.duration_sec || 0).toFixed(2) + "s" },
+        { label: "Flagged Span", val: primary ? `${primary.start_sec.toFixed(2)}s - ${primary.end_sec.toFixed(2)}s` : "None" },
+      ].map((m) => `<div class="metric"><div class="metric-label">${m.label}</div><div class="metric-val">${m.val}</div></div>`).join("");
+
+      segmentActions.innerHTML = "";
+      segmentsContainer.innerHTML = "";
+      const segs = data.suspected_segments || [];
+      if (segs.length === 0) {
+        segmentsContainer.innerHTML = `<div class="subtitle">No sub-threshold manipulated segment detected across active speech windows.</div>`;
+      } else {
+        segs.forEach((seg, idx) => {
+          const box = document.createElement("div");
+          box.className = "segment-box" + (clsType === "partially_fake" ? " partial" : "");
+          const surrTxt = typeof seg.surrounding_score === "number" ? ` • Surrounding: ${seg.surrounding_score.toFixed(3)}` : "";
+          box.innerHTML = `
+            <div>
+              <strong>Segment ${idx + 1}: ${seg.start_sec.toFixed(2)}s &rarr; ${seg.end_sec.toFixed(2)}s</strong>
+              <span class="hint"> (${seg.duration_sec.toFixed(2)}s)</span>
+              <div class="hint" style="margin-top:3px;">
+                Segment Score: ${seg.score.toFixed(3)} • Min Window: ${seg.min_window_score.toFixed(3)}${surrTxt} • Confidence: ${(seg.confidence * 100).toFixed(1)}%
+              </div>
+            </div>
+          `;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-secondary";
+          btn.textContent = `Play ${seg.start_sec.toFixed(2)}s - ${seg.end_sec.toFixed(2)}s`;
+          btn.onclick = () => seekAndPlaySegment(seg.start_sec, seg.end_sec);
+          box.appendChild(btn);
+          segmentsContainer.appendChild(box);
+        });
+      }
+
+      const tr = data.transcript || {};
+      wordChips.innerHTML = "";
+      if (!tr.available) {
+        asrStatus.textContent = "Transcription model not loaded";
+        transcriptBox.textContent = "Speech transcription unavailable for this run; acoustic deepfake localization remains active.";
+      } else {
+        const langLabel = tr.language_name || (tr.language ? tr.language.toUpperCase() : "Auto");
+        const langConf = typeof tr.language_probability === "number" && tr.language_probability > 0
+          ? ` (${(tr.language_probability * 100).toFixed(0)}%)`
+          : "";
+        const engTxt = tr.engine ? ` • ${tr.engine}` : "";
+        asrStatus.textContent = `${langLabel}${langConf} • ${(tr.words || []).length} words${engTxt}`;
+        if (primary && clsType === "partially_fake" && (tr.before_text || tr.segment_text || tr.after_text)) {
+          const segHtml = tr.segment_text
+            ? `<span class="tok-flagged">${escapeHtml(tr.segment_text)}</span>`
+            : `<span class="tok-flagged">[pause / transition @ ${primary.start_sec.toFixed(2)}s-${primary.end_sec.toFixed(2)}s]</span>`;
+          transcriptBox.innerHTML = `${escapeHtml(tr.before_text)} ${segHtml} ${escapeHtml(tr.after_text)}`.trim();
+        } else {
+          transcriptBox.textContent = tr.full_text || "(No intelligible speech words decoded)";
+        }
+        const flaggedSet = new Set(
+          segs.flatMap((s) => (tr.words || []).filter((w) => w.end_sec >= s.start_sec - 0.08 && w.start_sec <= s.end_sec + 0.08).map((w) => w.start_sec + ":" + w.word))
+        );
+        for (const w of (tr.words || [])) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "word-chip" + (flaggedSet.has(w.start_sec + ":" + w.word) ? " flagged" : "");
+          chip.innerHTML = `${escapeHtml(w.word)}<span>${w.start_sec.toFixed(2)}s</span>`;
+          chip.onclick = () => seekAndPlaySegment(w.start_sec, w.end_sec + 0.1);
+          wordChips.appendChild(chip);
+        }
+      }
+
+      explainSummary.textContent = data.explanation_summary || "";
+      explainList.innerHTML = (data.explanation || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+
+      requestAnimationFrame(() => {
+        drawWaveform(data);
+        drawTimeline(data);
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+      if (isRecording) stopRecording();
+
+      const file = fileInput.files[0] || recordedFile;
+      if (!file) {
+        errorBox.textContent = "Please choose an audio file or record live using the microphone.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(file);
+      audioEl.src = currentObjectUrl;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analyzing...";
+
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        if (threshInput.value.trim() !== "") {
+          fd.append("threshold", threshInput.value.trim());
+        }
+        if (langSelect && langSelect.value && langSelect.value !== "auto") {
+          fd.append("language", langSelect.value);
+        }
+        const resp = await fetch("/predict", { method: "POST", body: fd });
+        const body = await resp.json();
+        if (!resp.ok) throw new Error(body.detail || "Prediction request failed");
+        renderResult(body);
+      } catch (err) {
+        errorBox.textContent = err.message || "Unexpected error";
+        errorBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Analyze Audio";
+      }
+    });
+  </script>
+</body>
+</html>
