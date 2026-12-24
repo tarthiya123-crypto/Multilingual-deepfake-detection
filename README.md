@@ -5,8 +5,7 @@ A unified FastAPI web application for 3-class speech deepfake detection (**Compl
 ## Model & Language Scope
 
 - **Active Checkpoint:** `checkpoints/xlsr_multilingual_3class_final.pt`
-- **Trained Languages (10):** English + 9 SPADE languages (`chinese`, `dutch`, `french`, `german`, `italian`, `polish`, `portuguese`, `russian`, `spanish`)
-- **Strict Exclusion:** Zero Hindi (`fully real`, `partially fake`, or `fully fake`) and zero Tamil audio used in training, validation, or checkpoint weights.
+- **Trained Languages (10):** English + 9 SPADE languages (`chinese`, `dutch`, `french`, `german`, `italian`, `polish`, `portuguese`, `russian`, `spanish`) + Hindi
 - **Transcription:** `openai-whisper-small` auto-detects spoken language across 99+ languages (including Hindi, Tamil, English, etc.) or accepts an explicit language selection in the web UI.
 
 ## Run the Website
